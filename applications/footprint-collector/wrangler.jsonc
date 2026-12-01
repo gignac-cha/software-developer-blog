@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "footprint-collector",
+  "main": "sources/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "FOOTPRINTS",
+      "database_name": "software-developer-blog-footprints",
+      "database_id": "8798a2ef-a380-4839-802d-bb6d382e972b",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
