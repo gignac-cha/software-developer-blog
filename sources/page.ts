@@ -1,0 +1,79 @@
+import { marked } from 'marked';
+import type { Post, PostMetadata } from './post.ts';
+
+const BLOG_TITLE = '개발자 블로그 (프로토타입)';
+
+export const escapeHTML = (value: string): string =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+
+const STYLE = `
+:root { color-scheme: light dark; --text: #1f2328; --muted: #656d76; --background: #ffffff; --border: #d0d7de; --accent: #0969da; --code: #f6f8fa; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6edf3; --muted: #8d96a0; --background: #0d1117; --border: #30363d; --accent: #4493f8; --code: #161b22; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 17px/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+header { margin-bottom: 40px; }
+header a { color: var(--text); text-decoration: none; font-weight: 700; font-size: 20px; }
+a { color: var(--accent); }
+.post-list { list-style: none; padding: 0; margin: 0; }
+.post-list li { padding: 20px 0; border-bottom: 1px solid var(--border); }
+.post-list h2 { margin: 0 0 4px; font-size: 22px; }
+.post-list h2 a { color: var(--text); text-decoration: none; }
+.post-list p { margin: 4px 0 0; color: var(--muted); }
+time { color: var(--muted); font-size: 14px; }
+article h1 { font-size: 32px; line-height: 1.3; margin: 0 0 8px; }
+pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+:not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
+img { max-width: 100%; }
+`;
+
+const layout = (title: string, content: string): string => `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHTML(title)}</title>
+<style>${STYLE}</style>
+</head>
+<body>
+<main>
+<header><a href="/">${escapeHTML(BLOG_TITLE)}</a></header>
+${content}
+</main>
+</body>
+</html>`;
+
+export const renderIndex = (posts: PostMetadata[]): string => {
+  const items = posts
+    .map(
+      (post) => `<li>
+<h2><a href="/posts/${encodeURIComponent(post.slug)}">${escapeHTML(post.title)}</a></h2>
+<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
+${post.description ? `<p>${escapeHTML(post.description)}</p>` : ''}
+</li>`,
+    )
+    .join('\n');
+  const content = posts.length > 0 ? `<ul class="post-list">\n${items}\n</ul>` : '<p>아직 포스트가 없습니다.</p>';
+  return layout(BLOG_TITLE, content);
+};
+
+export const renderPost = async (post: Post): Promise<string> => {
+  const bodyHTML = await marked.parse(post.body);
+  return layout(
+    `${post.title} | ${BLOG_TITLE}`,
+    `<article>
+<h1>${escapeHTML(post.title)}</h1>
+<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
+${bodyHTML}
+</article>`,
+  );
+};
+
+export const renderNotFound = (): string =>
+  layout(`찾을 수 없음 | ${BLOG_TITLE}`, '<h1>404</h1><p>포스트를 찾을 수 없습니다. <a href="/">목록으로</a></p>');

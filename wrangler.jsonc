@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "software-developer-blog-prototype",
+  "main": "sources/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "r2_buckets": [
+    {
+      "binding": "POSTS",
+      "bucket_name": "software-developer-blog-posts"
+    }
+  ]
+}

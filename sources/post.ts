@@ -1,0 +1,74 @@
+export interface PostMetadata {
+  slug: string;
+  title: string;
+  date: string;
+  description: string;
+}
+
+export interface Post extends PostMetadata {
+  body: string;
+}
+
+const POST_PREFIX = 'posts/';
+const POST_EXTENSION = '.md';
+
+export const slugFromKey = (key: string): string =>
+  key.slice(POST_PREFIX.length, -POST_EXTENSION.length);
+
+export const keyFromSlug = (slug: string): string =>
+  `${POST_PREFIX}${slug}${POST_EXTENSION}`;
+
+// Parses a minimal "---\nkey: value\n---" front matter block.
+export const parsePost = (slug: string, source: string): Post => {
+  const fields: Record<string, string> = {};
+  let body = source;
+  const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (match) {
+    for (const line of match[1].split(/\r?\n/)) {
+      const separatorIndex = line.indexOf(':');
+      if (separatorIndex === -1) continue;
+      const name = line.slice(0, separatorIndex).trim();
+      const value = line.slice(separatorIndex + 1).trim().replace(/^["']|["']$/g, '');
+      fields[name] = value;
+    }
+    body = source.slice(match[0].length);
+  }
+  return {
+    slug,
+    title: fields.title ?? slug,
+    date: fields.date ?? '',
+    description: fields.description ?? '',
+    body,
+  };
+};
+
+export const listPosts = async (bucket: R2Bucket): Promise<PostMetadata[]> => {
+  const keys: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const listing = await bucket.list({ prefix: POST_PREFIX, cursor });
+    for (const object of listing.objects) {
+      if (object.key.endsWith(POST_EXTENSION)) keys.push(object.key);
+    }
+    cursor = listing.truncated ? listing.cursor : undefined;
+  } while (cursor);
+
+  const posts = await Promise.all(
+    keys.map(async (key) => {
+      const object = await bucket.get(key);
+      if (!object) return null;
+      const { body: _body, ...metadata } = parsePost(slugFromKey(key), await object.text());
+      return metadata;
+    }),
+  );
+
+  return posts
+    .filter((post): post is PostMetadata => post !== null)
+    .sort((left, right) => right.date.localeCompare(left.date));
+};
+
+export const getPost = async (bucket: R2Bucket, slug: string): Promise<Post | null> => {
+  const object = await bucket.get(keyFromSlug(slug));
+  if (!object) return null;
+  return parsePost(slug, await object.text());
+};
