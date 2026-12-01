@@ -1,11 +1,13 @@
 {
   "name": "software-developer-blog",
   "version": "0.0.0",
+  "private": true,
+  "type": "module",
   "description": "Blog prototype on Cloudflare Workers that reads posts from R2",
   "scripts": {
     "development": "wrangler dev",
-    "seed:local": "sh scripts/upload-sample-posts.sh --local",
-    "seed:remote": "sh scripts/upload-sample-posts.sh --remote",
+    "seed:local": "node scripts/upload-sample-posts.ts --local",
+    "seed:remote": "node scripts/upload-sample-posts.ts --remote",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit"
   },
@@ -17,6 +19,5 @@
   },
   "dependencies": {
     "marked": "^18.4.0"
-  },
-  "private": true
+  }
 }

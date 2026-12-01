@@ -8,7 +8,7 @@
 - `sources/post.ts`: R2에서 `posts/<slug>.md`를 나열하고 읽고 front matter를 파싱
 - `sources/page.ts`: HTML 레이아웃 (Markdown 변환은 `marked`)
 - `samples/posts/`: 샘플 포스트
-- `scripts/upload-sample-posts.sh`: 샘플 포스트를 R2에 업로드
+- `scripts/upload-sample-posts.ts`: 샘플 포스트를 R2에 업로드
 
 R2 버킷: `software-developer-blog-posts`, 바인딩 이름: `POSTS`
 
