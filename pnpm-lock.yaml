@@ -8,9 +8,24 @@ importers:
 
   .:
     dependencies:
+      '@tes.cha/footprint':
+        specifier: 0.0.0-20260806.1
+        version: 0.0.0-20260806.1
       marked:
         specifier: ^18.4.0
         version: 18.4.0
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: ^5.20261129.1
+        version: 5.20261129.1
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      wrangler:
+        specifier: ^4.169.1
+        version: 4.169.1(@cloudflare/workers-types@5.20261129.1)
+
+  applications/footprint-collector:
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261129.1
@@ -412,6 +427,9 @@ packages:
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
+
+  '@tes.cha/footprint@0.0.0-20260806.1':
+    resolution: {integrity: sha512-5DHPMWfd20M9NpiW253xMoIiACVOmtN9Mymr609eCH1Su/cSlkNZz4oJTgS7pfw6+Oi3BGKWFum2BP3OHnrW9w==}
 
   '@types/node-fetch@2.6.13':
     resolution: {integrity: sha512-QGpRVpzSaUs30JBSGPjOg4Uveu384erbHBoT1zeONvyCfwQxIkUshLAOqN/k9EjGviPRmWTTe6aH2qySWKTVSw==}
@@ -1054,6 +1072,8 @@ snapshots:
   '@sindresorhus/is@7.2.0': {}
 
   '@speed-highlight/core@1.2.24': {}
+
+  '@tes.cha/footprint@0.0.0-20260806.1': {}
 
   '@types/node-fetch@2.6.13':
     dependencies:

@@ -33,13 +33,26 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 img { max-width: 100%; }
 `;
 
-const layout = (title: string, content: string): string => `<!doctype html>
+export interface PageOptions {
+  footprintEndpoint?: string;
+}
+
+// Seeds the endpoint for @tes.cha/footprint and loads its bundle, which sends one beacon per page load.
+const footprintScripts = (endpoint: string | undefined): string => {
+  if (!endpoint) return '';
+  const endpointLiteral = JSON.stringify(endpoint).replaceAll('<', '\\u003c');
+  return `<script>localStorage.setItem('footprint:endpoint', ${endpointLiteral});</script>
+<script type="module" src="/footprint.js"></script>`;
+};
+
+const layout = (title: string, content: string, options: PageOptions): string => `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHTML(title)}</title>
 <style>${STYLE}</style>
+${footprintScripts(options.footprintEndpoint)}
 </head>
 <body>
 <main>
@@ -49,7 +62,7 @@ ${content}
 </body>
 </html>`;
 
-export const renderIndex = (posts: PostMetadata[]): string => {
+export const renderIndex = (posts: PostMetadata[], options: PageOptions): string => {
   const items = posts
     .map(
       (post) => `<li>
@@ -60,10 +73,10 @@ ${post.description ? `<p>${escapeHTML(post.description)}</p>` : ''}
     )
     .join('\n');
   const content = posts.length > 0 ? `<ul class="post-list">\n${items}\n</ul>` : '<p>아직 포스트가 없습니다.</p>';
-  return layout(BLOG_TITLE, content);
+  return layout(BLOG_TITLE, content, options);
 };
 
-export const renderPost = async (post: Post): Promise<string> => {
+export const renderPost = async (post: Post, options: PageOptions): Promise<string> => {
   const bodyHTML = await marked.parse(post.body);
   return layout(
     `${post.title} | ${BLOG_TITLE}`,
@@ -72,8 +85,9 @@ export const renderPost = async (post: Post): Promise<string> => {
 <time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
 ${bodyHTML}
 </article>`,
+    options,
   );
 };
 
-export const renderNotFound = (): string =>
-  layout(`찾을 수 없음 | ${BLOG_TITLE}`, '<h1>404</h1><p>포스트를 찾을 수 없습니다. <a href="/">목록으로</a></p>');
+export const renderNotFound = (options: PageOptions): string =>
+  layout(`찾을 수 없음 | ${BLOG_TITLE}`, '<h1>404</h1><p>포스트를 찾을 수 없습니다. <a href="/">목록으로</a></p>', options);
