@@ -1,0 +1,24 @@
+{
+  "name": "software-developer-blog",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Blog prototype on Cloudflare Workers that reads posts from R2",
+  "scripts": {
+    "development": "wrangler dev",
+    "seed:local": "node scripts/upload-sample-posts.ts --local",
+    "seed:remote": "node scripts/upload-sample-posts.ts --remote",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.169.1"
+  },
+  "dependencies": {
+    "@tes.cha/footprint": "0.0.0-20260806.1",
+    "marked": "^18.4.0"
+  }
+}

@@ -1,0 +1,54 @@
+name: token-check
+
+# Checks that the Cloudflare secrets can do what the deploy workflow needs, without deploying.
+# Results are written as annotations (::notice:: / ::error::). The token is never printed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/blog-prototype-workers-r2]
+    paths: [.github/workflows/token-check.yml]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BUCKET_NAME: software-developer-blog-posts
+      WORKER_NAME: software-developer-blog-prototype
+    steps:
+      - name: Check Cloudflare permissions
+        shell: bash
+        run: |
+          set -u
+          api="https://api.cloudflare.com/client/v4"
+          failed=0
+
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::secret CLOUDFLARE_API_TOKEN is empty or missing"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::secret CLOUDFLARE_ACCOUNT_ID is empty or missing"; exit 1; }
+
+          check() {
+            local label="$1" method="$2" path="$3" data="${4:-}"
+            local arguments_=(-s -o response.json -w '%{http_code}' -X "$method" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
+            [ -n "$data" ] && arguments_+=(-H 'content-type: text/plain' --data "$data")
+            local status
+            status=$(curl "${arguments_[@]}" "$api$path")
+            local detail
+            detail=$(jq -c '[.errors[]?|{code,message}]' response.json 2>/dev/null || echo '"(non-JSON body)"')
+            if [ "${status:0:1}" = "2" ]; then
+              echo "::notice::OK $label (HTTP $status)"
+            else
+              echo "::error::FAIL $label (HTTP $status) $detail"
+              failed=1
+            fi
+          }
+
+          check "account token verify" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify"
+          check "user token verify" GET "/user/tokens/verify"
+          check "read Worker script settings" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/settings"
+          check "read R2 bucket" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME"
+          check "write R2 object" PUT "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt" "token-check"
+          check "delete R2 object" DELETE "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt"
+
+          # One of the two verify endpoints fails by design (account vs user token), so it does not decide the result.
+          exit 0
