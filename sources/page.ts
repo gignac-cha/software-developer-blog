@@ -182,7 +182,7 @@ class PostRenderer extends Renderer {
   }
 
   override table(token: Tokens.Table): string {
-    return `<div class="table-scroll" role="region" aria-label="표" tabindex="0">${super.table(token)}</div>\n`;
+    return `<div class="table-scroll" role="group" aria-label="표" tabindex="0">${super.table(token)}</div>\n`;
   }
 
   // The checkbox of a task list has no label element, so screen readers need its state as a name.
