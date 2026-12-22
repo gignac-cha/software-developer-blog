@@ -32,6 +32,8 @@ time, .model { color: var(--muted); font-size: 14px; }
 article h1 { font-size: 32px; line-height: 1.3; margin: 0 0 8px; }
 pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+.highlighted span { color: var(--shiki-light); }
+@media (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
 :not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
 img { max-width: 100%; }
 `;
@@ -82,6 +84,11 @@ ${post.description ? `<p>${escapeHTML(post.description)}</p>` : ''}
   return layout(BLOG_TITLE, content, options);
 };
 
+// Loads Shiki in the browser, only for posts that have a code block with a language.
+// Highlighting in the Worker would exceed the 10 ms CPU limit of the free plan on the first request.
+const highlightScript = (bodyHTML: string): string =>
+  bodyHTML.includes('<code class="language-') ? '<script type="module" src="/highlight.js"></script>' : '';
+
 export const renderPost = async (post: Post, options: PageOptions): Promise<string> => {
   const bodyHTML = await marked.parse(post.body);
   return layout(
@@ -91,7 +98,8 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
 <time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
 ${post.model ? `<span class="model">· 작성 모델: ${escapeHTML(post.model)}</span>` : ''}
 ${bodyHTML}
-</article>`,
+</article>
+${highlightScript(bodyHTML)}`,
     options,
   );
 };
