@@ -62,6 +62,7 @@ const listPostKeys = async (bucket: R2Bucket): Promise<string[]> => {
 export const listPostSlugs = async (bucket: R2Bucket): Promise<string[]> =>
   (await listPostKeys(bucket)).map(slugFromKey);
 
+// Newest date first. Posts of the same date are ordered by upload time, latest first.
 export const listPosts = async (bucket: R2Bucket): Promise<PostMetadata[]> => {
   const keys = await listPostKeys(bucket);
   const posts = await Promise.all(
@@ -69,13 +70,18 @@ export const listPosts = async (bucket: R2Bucket): Promise<PostMetadata[]> => {
       const object = await bucket.get(key);
       if (!object) return null;
       const { body: _body, ...metadata } = parsePost(slugFromKey(key), await object.text());
-      return metadata;
+      return { metadata, uploaded: object.uploaded };
     }),
   );
 
   return posts
-    .filter((post): post is PostMetadata => post !== null)
-    .sort((left, right) => right.date.localeCompare(left.date));
+    .filter((post) => post !== null)
+    .sort((left, right) => {
+      const dateOrder = right.metadata.date.localeCompare(left.metadata.date);
+      if (dateOrder !== 0) return dateOrder;
+      return right.uploaded.getTime() - left.uploaded.getTime();
+    })
+    .map(({ metadata }) => metadata);
 };
 
 export const getPost = async (bucket: R2Bucket, slug: string): Promise<Post | null> => {
