@@ -8,9 +8,13 @@ on:
   push:
     branches: [feature/blog-prototype-workers-r2]
     paths: [.github/workflows/token-check.yml]
+  # Adding the "token-check" label to the pull request runs the check again without a commit.
+  pull_request:
+    types: [labeled]
 
 jobs:
   check:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'token-check'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
