@@ -10,5 +10,6 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["sources"]
+  "include": ["sources"],
+  "exclude": ["sources/browser"]
 }

@@ -4,6 +4,13 @@
   "main": "sources/index.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "build": {
+    "command": "pnpm build",
+    "watch_dir": "sources/browser"
+  },
+  "assets": {
+    "directory": "./outputs/assets"
+  },
   "rules": [
     {
       "type": "Text",
