@@ -1,16 +1,20 @@
-// Bundles sources/browser into outputs/assets, which the Worker serves as static assets.
+// Bundles sources/browser and copies sources/assets into outputs/assets, which the Worker serves as static assets.
 // Wrangler runs this before `wrangler dev` and `wrangler deploy` (see `build` in wrangler.jsonc).
 // Usage: node scripts/build-browser-assets.ts
-import { rmSync, writeFileSync } from 'node:fs';
+import { cpSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 
 const OUTPUT_DIRECTORY = 'outputs/assets';
 
 rmSync(OUTPUT_DIRECTORY, { recursive: true, force: true });
+cpSync('sources/assets', OUTPUT_DIRECTORY, { recursive: true });
 
 await build({
-  entryPoints: { highlight: 'sources/browser/highlight.ts' },
+  entryPoints: {
+    highlight: 'sources/browser/highlight.ts',
+    'highlight-worker': 'sources/browser/highlight-worker.ts',
+  },
   outdir: OUTPUT_DIRECTORY,
   chunkNames: 'chunks/[name]-[hash]',
   bundle: true,

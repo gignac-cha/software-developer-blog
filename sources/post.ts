@@ -45,7 +45,7 @@ export const parsePost = (slug: string, source: string): Post => {
   };
 };
 
-export const listPosts = async (bucket: R2Bucket): Promise<PostMetadata[]> => {
+const listPostKeys = async (bucket: R2Bucket): Promise<string[]> => {
   const keys: string[] = [];
   let cursor: string | undefined;
   do {
@@ -55,7 +55,15 @@ export const listPosts = async (bucket: R2Bucket): Promise<PostMetadata[]> => {
     }
     cursor = listing.truncated ? listing.cursor : undefined;
   } while (cursor);
+  return keys;
+};
 
+// Lists the slugs without reading the posts themselves.
+export const listPostSlugs = async (bucket: R2Bucket): Promise<string[]> =>
+  (await listPostKeys(bucket)).map(slugFromKey);
+
+export const listPosts = async (bucket: R2Bucket): Promise<PostMetadata[]> => {
+  const keys = await listPostKeys(bucket);
   const posts = await Promise.all(
     keys.map(async (key) => {
       const object = await bucket.get(key);

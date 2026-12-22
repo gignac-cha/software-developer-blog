@@ -1,9 +1,11 @@
 import footprintBundle from '../node_modules/@tes.cha/footprint/footprint.bundle.js';
-import { getPost, listPosts } from './post.ts';
+import { renderRobots, renderSitemap } from './crawler.ts';
+import { getPost, listPosts, listPostSlugs } from './post.ts';
 import { renderIndex, renderNotFound, renderPost, type PageOptions } from './page.ts';
 
 interface Environment {
   POSTS: R2Bucket;
+  SITE_ORIGIN: string;
   FOOTPRINT_ENDPOINT?: string;
 }
 
@@ -16,6 +18,9 @@ const htmlResponse = (html: string, status = 200): Response =>
     },
   });
 
+const crawlerResponse = (body: string, contentType: string): Response =>
+  new Response(body, { headers: { 'content-type': contentType, 'cache-control': 'public, max-age=3600' } });
+
 export default {
   async fetch(request, environment): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -23,7 +28,10 @@ export default {
     }
 
     const { pathname } = new URL(request.url);
-    const options: PageOptions = { footprintEndpoint: environment.FOOTPRINT_ENDPOINT };
+    const options: PageOptions = {
+      siteOrigin: environment.SITE_ORIGIN,
+      footprintEndpoint: environment.FOOTPRINT_ENDPOINT,
+    };
 
     if (pathname === '/') {
       return htmlResponse(renderIndex(await listPosts(environment.POSTS), options));
@@ -36,6 +44,15 @@ export default {
           'cache-control': 'public, max-age=3600',
         },
       });
+    }
+
+    if (pathname === '/robots.txt') {
+      return crawlerResponse(renderRobots(options.siteOrigin), 'text/plain; charset=utf-8');
+    }
+
+    if (pathname === '/sitemap.xml') {
+      const slugs = await listPostSlugs(environment.POSTS);
+      return crawlerResponse(renderSitemap(slugs, options.siteOrigin), 'application/xml; charset=utf-8');
     }
 
     const postMatch = pathname.match(/^\/posts\/([a-z0-9-]+)\/?$/);

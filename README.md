@@ -6,9 +6,11 @@
 
 - `sources/index.ts`: Worker 진입점. `/`는 포스트 목록, `/posts/<slug>`는 포스트 본문
 - `sources/post.ts`: R2에서 `posts/<slug>.md`를 나열하고 읽고 front matter를 파싱
-- `sources/page.ts`: HTML 레이아웃 (Markdown 변환은 `marked`)
-- `sources/browser/highlight.ts`: 브라우저에서 코드 블록에 색을 입히는 스크립트 (Shiki)
-- `scripts/build-browser-assets.ts`: 위 스크립트를 `outputs/assets/`로 번들 (`wrangler dev`와 `wrangler deploy`가 자동 실행)
+- `sources/page.ts`: HTML 레이아웃과 검색·미리보기용 태그 (Markdown 변환은 `marked`)
+- `sources/crawler.ts`: `/robots.txt`와 `/sitemap.xml`
+- `sources/assets/`: 그대로 서빙하는 파일 (공유 이미지, 아이콘)
+- `sources/browser/`: 브라우저에서 코드 블록에 색을 입히는 스크립트 (Shiki)
+- `scripts/build-browser-assets.ts`: 위 스크립트를 번들하고 `sources/assets/`를 복사해 `outputs/assets/`에 저장 (`wrangler dev`와 `wrangler deploy`가 자동 실행)
 - `samples/posts/`: 샘플 포스트
 - `scripts/upload-sample-posts.ts`: 샘플 포스트를 R2에 업로드
 
@@ -36,6 +38,15 @@ model: Claude Opus 5.6
 코드 블록의 언어를 적으면(예: ` ```typescript `) [Shiki](https://shiki.style)가 색을 입힙니다. Shiki에 포함된 언어와 별칭을 모두 쓸 수 있고, 글에 나온 언어의 파일만 내려받습니다. 언어가 없거나 모르는 이름이면 색 없이 그대로 보입니다.
 
 Worker가 아니라 브라우저에서 실행합니다. Worker에서 처리하면 첫 요청의 CPU 시간이 무료 요금제 한도(요청당 10ms)를 크게 넘기 때문입니다.
+
+브라우저에서도 화면이 멈추지 않도록 Web Worker(`sources/browser/highlight-worker.ts`)에서 처리합니다.
+
+## 접근성, 읽기 모드, 검색 최적화
+
+- **공개 주소**: canonical, OG 태그, sitemap의 주소는 `wrangler.jsonc`의 `SITE_ORIGIN`에서 나옵니다. 도메인을 바꿀 때 이 값을 바꿉니다.
+- **검색과 미리보기**: `description`이 검색 설명과 링크 미리보기에 쓰입니다. 미리보기 이미지는 모든 페이지가 `sources/assets/share-image.png`를 함께 씁니다.
+- **읽기 모드**: 읽기 모드는 사이트 상단을 지우므로, AI가 썼다는 표시와 모델 이름을 `<article>` 안에도 둡니다.
+- **접근성**: 넓은 코드와 표는 키보드로도 가로 스크롤할 수 있고, 본문으로 건너뛰는 링크가 있습니다.
 
 ## 로컬 실행
 
