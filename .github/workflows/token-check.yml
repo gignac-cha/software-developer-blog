@@ -1,7 +1,8 @@
 name: token-check
 
 # Checks that the Cloudflare secrets can do what the deploy workflow needs, without deploying.
-# Results are written as annotations (::notice:: / ::error::). The token is never printed.
+# Results are written as annotations (::notice:: / ::warning:: / ::error::). The token is never printed.
+# After changing a secret, rerun it with "Re-run jobs" on the run page; a rerun reads the current secrets.
 on:
   workflow_dispatch:
   push:
