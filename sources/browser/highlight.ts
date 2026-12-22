@@ -1,50 +1,41 @@
 // Runs in the reader's browser: colors the code blocks of a post with Shiki.
-// The Worker sends plain code blocks, so a post stays readable if this file fails to load.
-import { bundledLanguages, createHighlighter, type BundledLanguage } from 'shiki/bundle/full';
-import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+// Shiki itself runs in a Web Worker (highlight-worker.ts), so the page keeps responding on slow phones.
+// The server sends plain code blocks, so a post stays readable if this file fails to load.
+import type { HighlightRequest, HighlightResponse } from './highlight-messages.ts';
 
 const LANGUAGE_CLASS_PREFIX = 'language-';
-const THEMES = { light: 'github-light-default', dark: 'github-dark-default' } as const;
 
-const isBundledLanguage = (name: string): name is BundledLanguage => Object.hasOwn(bundledLanguages, name);
-
-// Reads the name from a class such as "language-ts" or "language-ts{1,3}". Returns null for unknown languages.
-const languageOf = (element: Element): BundledLanguage | null => {
+// Reads the name from a class such as "language-ts" or "language-ts{1,3}".
+const languageNameOf = (element: Element): string => {
   const className = [...element.classList].find((name) => name.startsWith(LANGUAGE_CLASS_PREFIX));
-  const name = className?.slice(LANGUAGE_CLASS_PREFIX.length).split(/[{,:]/)[0].toLowerCase() ?? '';
-  return isBundledLanguage(name) ? name : null;
+  return className?.slice(LANGUAGE_CLASS_PREFIX.length).split(/[{,:]/)[0].toLowerCase() ?? '';
 };
 
-const blocks = [...document.querySelectorAll(`pre > code[class*="${LANGUAGE_CLASS_PREFIX}"]`)].flatMap((element) => {
-  const language = languageOf(element);
-  return language ? [{ element, language }] : [];
-});
+const elements = [...document.querySelectorAll(`pre > code[class*="${LANGUAGE_CLASS_PREFIX}"]`)];
 
-if (blocks.length > 0) {
-  const highlighter = await createHighlighter({
-    themes: Object.values(THEMES),
-    langs: [],
-    engine: createJavaScriptRegexEngine({ forgiving: true }),
+if (elements.length > 0) {
+  const worker = new Worker('/highlight-worker.js', { type: 'module' });
+  let remainingCount = elements.length;
+
+  worker.addEventListener('message', ({ data }: MessageEvent<HighlightResponse>) => {
+    const element = elements[data.index];
+    const highlighted = data.html
+      ? new DOMParser().parseFromString(data.html, 'text/html').querySelector('pre > code')
+      : null;
+    if (highlighted) {
+      element.replaceChildren(...highlighted.childNodes);
+      element.classList.add('highlighted');
+    }
+    remainingCount -= 1;
+    if (remainingCount === 0) worker.terminate();
   });
 
-  await Promise.all(
-    blocks.map(async ({ element, language }) => {
-      try {
-        // Each language is a separate file, so only the languages used in the post are downloaded.
-        await highlighter.loadLanguage(language);
-        const html = highlighter.codeToHtml((element.textContent ?? '').replace(/\n$/, ''), {
-          lang: language,
-          themes: THEMES,
-          // Colors come out as CSS variables only; the page style picks light or dark.
-          defaultColor: false,
-        });
-        const highlighted = new DOMParser().parseFromString(html, 'text/html').querySelector('pre > code');
-        if (!highlighted) return;
-        element.replaceChildren(...highlighted.childNodes);
-        element.classList.add('highlighted');
-      } catch (error) {
-        console.error(`Could not highlight a ${language} code block`, error);
-      }
-    }),
-  );
+  elements.forEach((element, index) => {
+    const request: HighlightRequest = {
+      index,
+      languageName: languageNameOf(element),
+      code: (element.textContent ?? '').replace(/\n$/, ''),
+    };
+    worker.postMessage(request);
+  });
 }

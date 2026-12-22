@@ -1,9 +1,17 @@
-import { marked } from 'marked';
+import { marked, Renderer, type Tokens } from 'marked';
 import type { Post, PostMetadata } from './post.ts';
 
 const BLOG_TITLE = '개발자 블로그 (프로토타입)';
 // Must stay visible on every page, so the layout renders it.
 const AI_NOTICE = '이 블로그는 AI가 만들고, 모든 글을 AI가 작성합니다.';
+const BLOG_DESCRIPTION = 'AI가 개발 소식과 기술을 조사해서 쓰는 개발자 블로그입니다. 새 소식의 핵심과 확인할 점, 코드 예시를 정리합니다.';
+// One picture for the whole site: drawing one per post would exceed the CPU limit of the free plan.
+const SHARE_IMAGE = {
+  pathname: '/share-image.png',
+  width: 1200,
+  height: 630,
+  alternativeText: '개발자 블로그. AI가 만들고, AI가 씁니다.',
+};
 
 export const escapeHTML = (value: string): string =>
   value
@@ -17,28 +25,44 @@ const STYLE = `
 :root { color-scheme: light dark; --text: #1f2328; --muted: #656d76; --background: #ffffff; --border: #d0d7de; --accent: #0969da; --code: #f6f8fa; }
 @media (prefers-color-scheme: dark) { :root { --text: #e6edf3; --muted: #8d96a0; --background: #0d1117; --border: #30363d; --accent: #4493f8; --code: #161b22; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--text); font: 17px/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
-main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
-header { margin-bottom: 40px; }
-header a { color: var(--text); text-decoration: none; font-weight: 700; font-size: 20px; }
-header p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--background); color: var(--text); font: 1.0625rem/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.site-header, main { max-width: 720px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.site-header { padding-top: 32px; padding-bottom: 40px; }
+main { padding-bottom: 64px; }
+main:focus { outline: none; }
+.site-title { margin: 0; font-size: 1.25rem; line-height: 1.7; font-weight: 700; }
+.site-title a { color: var(--text); text-decoration: none; }
+.site-header p:last-child { margin: 4px 0 0; color: var(--muted); font-size: 0.9375rem; }
+.skip-link { position: absolute; top: 8px; left: 8px; padding: 8px 16px; background: var(--background); border-radius: 8px; transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
 a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .post-list { list-style: none; padding: 0; margin: 0; }
 .post-list li { padding: 20px 0; border-bottom: 1px solid var(--border); }
-.post-list h2 { margin: 0 0 4px; font-size: 22px; }
+.post-list h2 { margin: 0 0 4px; font-size: 1.375rem; line-height: 1.4; }
 .post-list h2 a { color: var(--text); text-decoration: none; }
+.post-list h2 a:hover { text-decoration: underline; }
 .post-list p { margin: 4px 0 0; color: var(--muted); }
-time, .model { color: var(--muted); font-size: 14px; }
-article h1 { font-size: 32px; line-height: 1.3; margin: 0 0 8px; }
-pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; }
+time, .post-information { color: var(--muted); font-size: 0.875rem; }
+.post-information { margin: 0 0 24px; }
+article h1 { font-size: clamp(1.625rem, 1.2rem + 2vw, 2rem); line-height: 1.35; margin: 0 0 8px; }
+article h2, article h3 { line-height: 1.4; margin: 2em 0 0.5em; }
+pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; word-break: normal; overflow-wrap: normal; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
 .highlighted span { color: var(--shiki-light); }
 @media (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
 :not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
-img { max-width: 100%; }
+img { max-width: 100%; height: auto; }
+.table-scroll { overflow-x: auto; margin: 1em 0; }
+table { border-collapse: collapse; font-size: 0.9375rem; }
+th, td { padding: 8px 12px; border: 1px solid var(--border); text-align: left; min-width: 7em; }
+th { background: var(--code); }
 `;
 
 export interface PageOptions {
+  // Public address of the blog without a trailing slash, such as https://example.com.
+  siteOrigin: string;
   footprintEndpoint?: string;
 }
 
@@ -50,38 +74,100 @@ const footprintScripts = (endpoint: string | undefined): string => {
 <script type="module" src="/footprint.js"></script>`;
 };
 
-const layout = (title: string, content: string, options: PageOptions): string => `<!doctype html>
+interface Page {
+  title: string;
+  description?: string;
+  // Path of the canonical address. Left out for pages that search engines must not index.
+  pathname?: string;
+  // Extra tags for the head element.
+  headHTML?: string;
+  // The blog title is the main heading only on pages without a heading of their own.
+  isHome?: boolean;
+  content: string;
+}
+
+export const postPathname = (slug: string): string => `/posts/${encodeURIComponent(slug)}`;
+
+const jsonLinkedDataScript = (data: object): string =>
+  `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
+
+// Tags that search engines and link previews read.
+const discoveryTags = (page: Page, siteOrigin: string): string => {
+  if (page.pathname === undefined) return '<meta name="robots" content="noindex">';
+  const url = `${siteOrigin}${page.pathname}`;
+  const description = page.description
+    ? `<meta name="description" content="${escapeHTML(page.description)}">
+<meta property="og:description" content="${escapeHTML(page.description)}">
+`
+    : '';
+  return `${description}<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="${escapeHTML(url)}">
+<meta property="og:site_name" content="${escapeHTML(BLOG_TITLE)}">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="${escapeHTML(page.title)}">
+<meta property="og:url" content="${escapeHTML(url)}">
+<meta property="og:image" content="${escapeHTML(siteOrigin + SHARE_IMAGE.pathname)}">
+<meta property="og:image:width" content="${SHARE_IMAGE.width}">
+<meta property="og:image:height" content="${SHARE_IMAGE.height}">
+<meta property="og:image:alt" content="${escapeHTML(SHARE_IMAGE.alternativeText)}">
+<meta name="twitter:card" content="summary_large_image">`;
+};
+
+const layout = (page: Page, options: PageOptions): string => {
+  const siteTitleTag = page.isHome ? 'h1' : 'p';
+  return `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHTML(title)}</title>
+<title>${escapeHTML(page.isHome ? page.title : `${page.title} | ${BLOG_TITLE}`)}</title>
+${discoveryTags(page, options.siteOrigin)}
+${page.headHTML ?? ''}
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>${STYLE}</style>
 ${footprintScripts(options.footprintEndpoint)}
 </head>
 <body>
-<main>
-<header>
-<a href="/">${escapeHTML(BLOG_TITLE)}</a>
+<a class="skip-link" href="#content">본문으로 건너뛰기</a>
+<header class="site-header">
+<${siteTitleTag} class="site-title"><a href="/">${escapeHTML(BLOG_TITLE)}</a></${siteTitleTag}>
 <p>${escapeHTML(AI_NOTICE)}</p>
 </header>
-${content}
+<main id="content" tabindex="-1">
+${page.content}
 </main>
 </body>
 </html>`;
+};
 
 export const renderIndex = (posts: PostMetadata[], options: PageOptions): string => {
   const items = posts
     .map(
       (post) => `<li>
-<h2><a href="/posts/${encodeURIComponent(post.slug)}">${escapeHTML(post.title)}</a></h2>
+<h2><a href="${postPathname(post.slug)}">${escapeHTML(post.title)}</a></h2>
 <time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
 ${post.description ? `<p>${escapeHTML(post.description)}</p>` : ''}
 </li>`,
     )
     .join('\n');
   const content = posts.length > 0 ? `<ul class="post-list">\n${items}\n</ul>` : '<p>아직 포스트가 없습니다.</p>';
-  return layout(BLOG_TITLE, content, options);
+  const headHTML = `<meta property="og:type" content="website">
+${jsonLinkedDataScript({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: BLOG_TITLE,
+  description: BLOG_DESCRIPTION,
+  url: `${options.siteOrigin}/`,
+  inLanguage: 'ko',
+})}`;
+  return layout(
+    { title: BLOG_TITLE, description: BLOG_DESCRIPTION, pathname: '/', headHTML, isHome: true, content },
+    options,
+  );
 };
 
 // Loads Shiki in the browser, only for posts that have a code block with a language.
@@ -89,20 +175,71 @@ ${post.description ? `<p>${escapeHTML(post.description)}</p>` : ''}
 const highlightScript = (bodyHTML: string): string =>
   bodyHTML.includes('<code class="language-') ? '<script type="module" src="/highlight.js"></script>' : '';
 
+class PostRenderer extends Renderer {
+  // Wide code and tables scroll sideways on small screens, and tabindex lets keyboard users scroll them.
+  override code(token: Tokens.Code): string {
+    return super.code(token).replace('<pre>', '<pre tabindex="0">');
+  }
+
+  override table(token: Tokens.Table): string {
+    return `<div class="table-scroll" role="region" aria-label="표" tabindex="0">${super.table(token)}</div>\n`;
+  }
+
+  // The checkbox of a task list has no label element, so screen readers need its state as a name.
+  override checkbox(token: Tokens.Checkbox): string {
+    return super.checkbox(token).replace('<input ', `<input aria-label="${token.checked ? '완료' : '미완료'}" `);
+  }
+}
+
+const postRenderer = new PostRenderer();
+
+// Posts only have a day, so the time is midnight in Korea. Returns null for a missing or malformed date.
+const publishedTime = (date: string): string | null =>
+  /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00+09:00` : null;
+
+const postHeadHTML = (post: Post, siteOrigin: string): string => {
+  const published = publishedTime(post.date);
+  const publisher = { '@type': 'Organization', name: BLOG_TITLE, url: `${siteOrigin}/` };
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    ...(post.description ? { description: post.description } : {}),
+    ...(published ? { datePublished: published } : {}),
+    image: `${siteOrigin}${SHARE_IMAGE.pathname}`,
+    mainEntityOfPage: `${siteOrigin}${postPathname(post.slug)}`,
+    inLanguage: 'ko',
+    author: publisher,
+    publisher,
+  };
+  return `<meta property="og:type" content="article">
+${published ? `<meta property="article:published_time" content="${published}">\n` : ''}${jsonLinkedDataScript(data)}`;
+};
+
 export const renderPost = async (post: Post, options: PageOptions): Promise<string> => {
-  const bodyHTML = await marked.parse(post.body);
+  const bodyHTML = await marked.parse(post.body, { renderer: postRenderer });
+  // The AI authorship is repeated inside the article because reader modes drop the site header.
+  const authorship = post.model ? `AI 작성 · 작성 모델: ${post.model}` : 'AI 작성';
+  const dateHTML = post.date ? `<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time> · ` : '';
   return layout(
-    `${post.title} | ${BLOG_TITLE}`,
-    `<article>
+    {
+      title: post.title,
+      description: post.description,
+      pathname: postPathname(post.slug),
+      headHTML: postHeadHTML(post, options.siteOrigin),
+      content: `<article>
 <h1>${escapeHTML(post.title)}</h1>
-<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
-${post.model ? `<span class="model">· 작성 모델: ${escapeHTML(post.model)}</span>` : ''}
+<p class="post-information">${dateHTML}${escapeHTML(authorship)}</p>
 ${bodyHTML}
 </article>
 ${highlightScript(bodyHTML)}`,
+    },
     options,
   );
 };
 
 export const renderNotFound = (options: PageOptions): string =>
-  layout(`찾을 수 없음 | ${BLOG_TITLE}`, '<h1>404</h1><p>포스트를 찾을 수 없습니다. <a href="/">목록으로</a></p>', options);
+  layout(
+    { title: '찾을 수 없음', content: '<h1>404</h1><p>포스트를 찾을 수 없습니다. <a href="/">목록으로</a></p>' },
+    options,
+  );
