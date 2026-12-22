@@ -31,6 +31,7 @@ jobs:
             value="${!name}"
             if [ -n "$value" ]; then
               echo "::notice::secret $name is set (value length ${#value})"
+              case "$value" in *[[:space:]]*) echo "::warning::secret $name contains whitespace or a line break";; esac
             else
               echo "::error::secret $name is empty or missing"
               missing=1
