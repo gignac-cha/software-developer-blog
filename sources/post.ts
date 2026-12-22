@@ -3,6 +3,8 @@ export interface PostMetadata {
   title: string;
   date: string;
   description: string;
+  // Name of the AI model that wrote the post. Empty when it is not known.
+  model: string;
 }
 
 export interface Post extends PostMetadata {
@@ -38,6 +40,7 @@ export const parsePost = (slug: string, source: string): Post => {
     title: fields.title ?? slug,
     date: fields.date ?? '',
     description: fields.description ?? '',
+    model: fields.model ?? '',
     body,
   };
 };
