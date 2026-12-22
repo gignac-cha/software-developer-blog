@@ -39,8 +39,10 @@ jobs:
           done
           [ "$missing" = 0 ] || exit 1
 
+          # check <required|optional> <label> <method> <path> [body]
+          # A failed required check fails the job; a failed optional check only warns.
           check() {
-            local label="$1" method="$2" path="$3" data="${4:-}"
+            local level="$1" label="$2" method="$3" path="$4" data="${5:-}"
             local arguments_=(-s -o response.json -w '%{http_code}' -X "$method" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")
             [ -n "$data" ] && arguments_+=(-H 'content-type: text/plain' --data "$data")
             local status
@@ -49,20 +51,32 @@ jobs:
             detail=$(jq -c '[.errors[]?|{code,message}]' response.json 2>/dev/null || echo '"(non-JSON body)"')
             if [ "${status:0:1}" = "2" ]; then
               echo "::notice::OK $label (HTTP $status)"
-            else
+              return 0
+            fi
+            if [ "$level" = required ]; then
               echo "::error::FAIL $label (HTTP $status) $detail"
               failed=1
+            else
+              echo "::warning::FAIL $label (HTTP $status) $detail"
             fi
+            return 1
           }
 
-          check "account token verify" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify"
-          check "user token verify" GET "/user/tokens/verify"
-          check "read Worker script settings" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/settings"
-          check "read R2 bucket" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME"
-          check "write R2 object" PUT "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt" "token-check"
-          check "delete R2 object" DELETE "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt"
-          check "read collector Worker settings" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$COLLECTOR_NAME/settings"
-          check "read D1 database" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DATABASE_ID"
+          # An account token passes the account endpoint and a user token passes the user endpoint, so one success is enough.
+          if ! check optional "account token verify" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify" &&
+             ! check optional "user token verify" GET "/user/tokens/verify"; then
+            echo "::error::FAIL token is not valid for either verify endpoint"
+            failed=1
+          fi
 
-          # One of the two verify endpoints fails by design (account vs user token), so it does not decide the result.
-          exit 0
+          # Needed by the deploy workflow.
+          check required "read Worker script settings" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/settings"
+          check required "read R2 bucket" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME"
+          check required "write R2 object" PUT "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt" "token-check"
+          check required "delete R2 object" DELETE "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt"
+
+          # Not used by the deploy workflow yet.
+          check optional "read collector Worker settings" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$COLLECTOR_NAME/settings"
+          check optional "read D1 database" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DATABASE_ID"
+
+          exit "$failed"
