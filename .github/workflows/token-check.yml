@@ -16,6 +16,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       BUCKET_NAME: software-developer-blog-posts
       WORKER_NAME: software-developer-blog-prototype
+      COLLECTOR_NAME: footprint-collector
+      DATABASE_ID: 8798a2ef-a380-4839-802d-bb6d382e972b
     steps:
       - name: Check Cloudflare permissions
         shell: bash
@@ -49,6 +51,8 @@ jobs:
           check "read R2 bucket" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME"
           check "write R2 object" PUT "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt" "token-check"
           check "delete R2 object" DELETE "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$BUCKET_NAME/objects/token-check/check.txt"
+          check "read collector Worker settings" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$COLLECTOR_NAME/settings"
+          check "read D1 database" GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DATABASE_ID"
 
           # One of the two verify endpoints fails by design (account vs user token), so it does not decide the result.
           exit 0
