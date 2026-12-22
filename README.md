@@ -19,10 +19,15 @@ R2 버킷: `software-developer-blog-posts`, 바인딩 이름: `POSTS`
 title: 제목
 date: 2026-12-01
 description: 목록에 보이는 요약
+model: Claude Opus 5.6
 ---
 
 본문 (Markdown)
 ```
+
+`model`은 글을 실제로 쓴 AI 모델 이름이며 글 페이지의 날짜 옆에 나옵니다. 모르면 추측하지 않고 줄을 뺍니다.
+
+모든 페이지 상단에는 AI가 만든 블로그라는 문구가 나옵니다(`sources/page.ts`의 `AI_NOTICE`).
 
 ## 로컬 실행
 

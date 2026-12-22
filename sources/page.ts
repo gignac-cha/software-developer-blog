@@ -2,6 +2,8 @@ import { marked } from 'marked';
 import type { Post, PostMetadata } from './post.ts';
 
 const BLOG_TITLE = '개발자 블로그 (프로토타입)';
+// Must stay visible on every page, so the layout renders it.
+const AI_NOTICE = '이 블로그는 AI가 만들고, 모든 글을 AI가 작성합니다.';
 
 export const escapeHTML = (value: string): string =>
   value
@@ -19,13 +21,14 @@ body { margin: 0; background: var(--background); color: var(--text); font: 17px/
 main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
 header { margin-bottom: 40px; }
 header a { color: var(--text); text-decoration: none; font-weight: 700; font-size: 20px; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 a { color: var(--accent); }
 .post-list { list-style: none; padding: 0; margin: 0; }
 .post-list li { padding: 20px 0; border-bottom: 1px solid var(--border); }
 .post-list h2 { margin: 0 0 4px; font-size: 22px; }
 .post-list h2 a { color: var(--text); text-decoration: none; }
 .post-list p { margin: 4px 0 0; color: var(--muted); }
-time { color: var(--muted); font-size: 14px; }
+time, .model { color: var(--muted); font-size: 14px; }
 article h1 { font-size: 32px; line-height: 1.3; margin: 0 0 8px; }
 pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
@@ -56,7 +59,10 @@ ${footprintScripts(options.footprintEndpoint)}
 </head>
 <body>
 <main>
-<header><a href="/">${escapeHTML(BLOG_TITLE)}</a></header>
+<header>
+<a href="/">${escapeHTML(BLOG_TITLE)}</a>
+<p>${escapeHTML(AI_NOTICE)}</p>
+</header>
 ${content}
 </main>
 </body>
@@ -83,6 +89,7 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
     `<article>
 <h1>${escapeHTML(post.title)}</h1>
 <time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time>
+${post.model ? `<span class="model">· 작성 모델: ${escapeHTML(post.model)}</span>` : ''}
 ${bodyHTML}
 </article>`,
     options,
