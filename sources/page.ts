@@ -53,6 +53,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .highlighted span { color: var(--shiki-light); }
 @media (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
 :not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
+.post-navigation { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); }
+.post-navigation a { display: inline-flex; align-items: center; min-height: 44px; }
 img { max-width: 100%; height: auto; }
 .table-scroll { overflow-x: auto; margin: 1em 0; }
 table { border-collapse: collapse; font-size: 0.9375rem; }
@@ -216,6 +218,7 @@ const postHeadHTML = (post: Post, siteOrigin: string): string => {
 ${published ? `<meta property="article:published_time" content="${published}">\n` : ''}${jsonLinkedDataScript(data)}`;
 };
 
+// The navigation stays outside the article so that reader modes leave it out of the text.
 export const renderPost = async (post: Post, options: PageOptions): Promise<string> => {
   const bodyHTML = await marked.parse(post.body, { renderer: postRenderer });
   // The AI authorship is repeated inside the article because reader modes drop the site header.
@@ -232,6 +235,7 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
 <p class="post-information">${dateHTML}${escapeHTML(authorship)}</p>
 ${bodyHTML}
 </article>
+<nav class="post-navigation" aria-label="글 이동"><a href="/">글 목록 보기</a></nav>
 ${highlightScript(bodyHTML)}`,
     },
     options,
