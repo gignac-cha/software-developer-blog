@@ -20,7 +20,7 @@
   ],
   "vars": {
     // Public address used in canonical links, link previews and the sitemap. Change it when the domain changes.
-    "SITE_ORIGIN": "https://software-developer-blog-prototype.software-developer-blog.workers.dev",
+    "SITE_ORIGIN": "https://ai.blog.nomine.kr",
     "FOOTPRINT_ENDPOINT": "https://footprint-collector.software-developer-blog.workers.dev/"
   },
   "r2_buckets": [

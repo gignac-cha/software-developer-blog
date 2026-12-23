@@ -76,6 +76,8 @@ pnpm run deploy      # `pnpm deploy`는 pnpm 내장 명령이라 `run`을 붙입
 
 배포 주소: `https://software-developer-blog-prototype.<계정 workers.dev 서브도메인>.workers.dev`
 
+공개 주소는 `https://ai.blog.nomine.kr`입니다. `nomine.kr`이 블로그 Worker와 다른 Cloudflare 계정에 있어서 도메인을 바로 연결할 수 없습니다. 그래서 `nomine.kr` 계정의 `proxy-ai-blog-nomine-kr-to-software-developer-blog-worker`가 요청을 위 배포 주소로 그대로 넘깁니다.
+
 ## 방문 기록 (footprint)
 
 블로그는 [`@tes.cha/footprint`](https://www.npmjs.com/package/@tes.cha/footprint) 번들을 `/footprint.js`로 서빙하고, Worker 변수 `FOOTPRINT_ENDPOINT`의 주소를 `localStorage`의 `footprint:endpoint`에 넣어 페이지마다 방문 beacon을 보냅니다. 변수가 없으면 스크립트를 넣지 않습니다.
