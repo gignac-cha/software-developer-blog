@@ -8,6 +8,7 @@
 - `sources/post.ts`: R2에서 `posts/<slug>.md`를 나열하고 읽고 front matter를 파싱
 - `sources/page.ts`: HTML 레이아웃과 검색·미리보기용 태그 (Markdown 변환은 `marked`)
 - `sources/crawler.ts`: `/robots.txt`와 `/sitemap.xml`
+- `sources/feed.ts`: `/feed.xml`. 최신 글 20편의 Atom 피드 (본문 없이 제목과 요약만)
 - `sources/assets/`: 그대로 서빙하는 파일 (공유 이미지, 아이콘)
 - `sources/browser/`: 브라우저에서 코드 블록에 색을 입히는 스크립트 (Shiki)
 - `scripts/build-browser-assets.ts`: 위 스크립트를 번들하고 `sources/assets/`를 복사해 `outputs/assets/`에 저장 (`wrangler dev`와 `wrangler deploy`가 자동 실행)
