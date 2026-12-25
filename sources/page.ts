@@ -46,6 +46,10 @@ a { color: var(--accent); }
 .post-list p { margin: 4px 0 0; color: var(--muted); }
 time, .post-information { color: var(--muted); font-size: 0.875rem; }
 .post-information { margin: 0 0 24px; }
+.table-of-contents { margin: 0 0 24px; padding: 4px 16px; border: 1px solid var(--border); border-radius: 8px; }
+.table-of-contents summary { padding: 8px 0; font-weight: 600; cursor: pointer; }
+.table-of-contents ul { list-style: none; margin: 0; padding: 0 0 8px; }
+.table-of-contents a { display: block; padding: 8px 0; }
 article h1 { font-size: clamp(1.625rem, 1.2rem + 2vw, 2rem); line-height: 1.35; margin: 0 0 8px; }
 article h2, article h3 { line-height: 1.4; margin: 2em 0 0.5em; }
 pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; word-break: normal; overflow-wrap: normal; }
@@ -177,7 +181,45 @@ ${jsonLinkedDataScript({
 const highlightScript = (bodyHTML: string): string =>
   bodyHTML.includes('<code class="language-') ? '<script type="module" src="/highlight.js"></script>' : '';
 
+interface Heading {
+  id: string;
+  // Text of the heading without tags, already escaped for HTML.
+  labelHTML: string;
+}
+
+// Keeps only the text of rendered inline HTML, with the alternative text in place of an image.
+const removeTags = (html: string): string =>
+  html.replace(/<img\b[^>]*?\balt="([^"]*)"[^>]*>/g, '$1').replace(/<[^>]*>/g, '');
+
+// Collects the headings of one post, so every post needs its own instance.
 class PostRenderer extends Renderer {
+  // The main element of the layout already uses the id "content".
+  private readonly usedIDs = new Set(['content']);
+  readonly secondLevelHeadings: Heading[] = [];
+
+  private createHeadingID(labelHTML: string): string {
+    const name = labelHTML
+      .replace(/&#?\w+;/g, ' ')
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
+      .replace(/^-|-$/g, '');
+    const base = /[\p{L}\p{N}]/u.test(name) ? name : 'section';
+    let id = base;
+    for (let number = 2; this.usedIDs.has(id); number += 1) id = `${base}-${number}`;
+    this.usedIDs.add(id);
+    return id;
+  }
+
+  override heading(token: Tokens.Heading): string {
+    if (token.depth !== 2 && token.depth !== 3) return super.heading(token);
+    const contentHTML = this.parser.parseInline(token.tokens);
+    const labelHTML = removeTags(contentHTML);
+    const id = this.createHeadingID(labelHTML);
+    if (token.depth === 2) this.secondLevelHeadings.push({ id, labelHTML });
+    return `<h${token.depth} id="${id}">${contentHTML}</h${token.depth}>\n`;
+  }
+
   // Wide code and tables scroll sideways on small screens, and tabindex lets keyboard users scroll them.
   override code(token: Tokens.Code): string {
     return super.code(token).replace('<pre>', '<pre tabindex="0">');
@@ -193,7 +235,21 @@ class PostRenderer extends Renderer {
   }
 }
 
-const postRenderer = new PostRenderer();
+const MINIMUM_TABLE_OF_CONTENTS_HEADINGS = 3;
+
+const tableOfContents = (headings: Heading[]): string => {
+  if (headings.length < MINIMUM_TABLE_OF_CONTENTS_HEADINGS) return '';
+  const items = headings.map(({ id, labelHTML }) => `<li><a href="#${id}">${labelHTML}</a></li>`).join('\n');
+  return `<nav class="table-of-contents" aria-label="목차">
+<details>
+<summary>목차</summary>
+<ul>
+${items}
+</ul>
+</details>
+</nav>
+`;
+};
 
 // Posts only have a day, so the time is midnight in Korea. Returns null for a missing or malformed date.
 const publishedTime = (date: string): string | null =>
@@ -220,7 +276,8 @@ ${published ? `<meta property="article:published_time" content="${published}">\n
 
 // The navigation stays outside the article so that reader modes leave it out of the text.
 export const renderPost = async (post: Post, options: PageOptions): Promise<string> => {
-  const bodyHTML = await marked.parse(post.body, { renderer: postRenderer });
+  const renderer = new PostRenderer();
+  const bodyHTML = await marked.parse(post.body, { renderer });
   // The AI authorship is repeated inside the article because reader modes drop the site header.
   const authorship = post.model ? `AI 작성 · 작성 모델: ${post.model}` : 'AI 작성';
   const dateHTML = post.date ? `<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time> · ` : '';
@@ -233,7 +290,7 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
       content: `<article>
 <h1>${escapeHTML(post.title)}</h1>
 <p class="post-information">${dateHTML}${escapeHTML(authorship)}</p>
-${bodyHTML}
+${tableOfContents(renderer.secondLevelHeadings)}${bodyHTML}
 </article>
 <nav class="post-navigation" aria-label="글 이동"><a href="/">글 목록 보기</a></nav>
 ${highlightScript(bodyHTML)}`,
