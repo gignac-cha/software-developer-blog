@@ -53,6 +53,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .highlighted span { color: var(--shiki-light); }
 @media (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
 :not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
+/* Keeps room for the copy button before the script adds it, so the text does not move. */
+@media (scripting: enabled) { pre:has(> code[class*="language-"]) { padding-top: 44px; } }
+.code-block { position: relative; }
+.code-block pre { padding-top: 44px; }
+.copy-button { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--accent); font: inherit; font-size: 0.875rem; line-height: 1.4; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.copy-button:hover { text-decoration: underline; }
+.copy-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .post-navigation { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); }
 .post-navigation a { display: inline-flex; align-items: center; min-height: 44px; }
 img { max-width: 100%; height: auto; }
