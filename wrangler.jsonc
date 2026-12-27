@@ -28,5 +28,19 @@
       "binding": "POSTS",
       "bucket_name": "software-developer-blog-posts"
     }
-  ]
+  ],
+  // Settings for pull request previews (.github/workflows/preview.yml). Previews do not inherit the vars and buckets above.
+  // FOOTPRINT_ENDPOINT is left out so that opening a preview is not counted as a visit.
+  "previews": {
+    "vars": {
+      "SITE_ORIGIN": "https://ai.blog.nomine.kr"
+    },
+    // The real posts. The Worker only reads this bucket.
+    "r2_buckets": [
+      {
+        "binding": "POSTS",
+        "bucket_name": "software-developer-blog-posts"
+      }
+    ]
+  }
 }

@@ -66,6 +66,15 @@ pnpm development     # http://localhost:8787
 - `CLOUDFLARE_API_TOKEN`: 권한 `Workers Scripts: Edit`, `Workers R2 Storage: Edit` (Account 범위)
 - `CLOUDFLARE_ACCOUNT_ID`
 
+### PR 프리뷰
+
+PR을 열거나 새 커밋을 push하면 `preview` 워크플로가 그 변경을 적용한 블로그를 [Cloudflare Previews](https://developers.cloudflare.com/workers/previews/)로 따로 띄우고, 주소를 PR 댓글에 남깁니다. 운영 중인 블로그는 바뀌지 않습니다. 프리뷰는 최근 100개까지 남고, 넘으면 Cloudflare가 오래된 것부터 지웁니다.
+
+- 주소: `https://pr-<PR 번호>-software-developer-blog-prototype.<계정 workers.dev 서브도메인>.workers.dev`
+- 설정: `wrangler.jsonc`의 `previews`. 운영 설정을 물려받지 않으므로, 변수나 바인딩을 추가하면 `previews`에도 넣습니다.
+- 글은 운영 R2 버킷에서 읽습니다. 방문 기록과 검색 색인에는 들어가지 않습니다.
+- 포크에서 온 PR과 `main`과 충돌하는 PR에는 만들어지지 않습니다.
+
 ### 직접 배포
 
 ```bash
