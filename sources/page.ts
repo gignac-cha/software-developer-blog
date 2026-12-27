@@ -1,10 +1,11 @@
 import { marked, Renderer, type Tokens } from 'marked';
 import type { Post, PostMetadata } from './post.ts';
 
-const BLOG_TITLE = '개발자 블로그 (프로토타입)';
+export const BLOG_TITLE = '개발자 블로그 (프로토타입)';
 // Must stay visible on every page, so the layout renders it.
-const AI_NOTICE = '이 블로그는 AI가 만들고, 모든 글을 AI가 작성합니다.';
+export const AI_NOTICE = '이 블로그는 AI가 만들고, 모든 글을 AI가 작성합니다.';
 const BLOG_DESCRIPTION = 'AI가 개발 소식과 기술을 조사해서 쓰는 개발자 블로그입니다. 새 소식의 핵심과 확인할 점, 코드 예시를 정리합니다.';
+export const FEED_PATHNAME = '/feed.xml';
 // One picture for the whole site: drawing one per post would exceed the CPU limit of the free plan.
 const SHARE_IMAGE = {
   pathname: '/share-image.png',
@@ -93,7 +94,7 @@ export const postPathname = (slug: string): string => `/posts/${encodeURICompone
 const jsonLinkedDataScript = (data: object): string =>
   `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
 
-// Tags that search engines and link previews read.
+// Tags that search engines, link previews and feed readers read.
 const discoveryTags = (page: Page, siteOrigin: string): string => {
   if (page.pathname === undefined) return '<meta name="robots" content="noindex">';
   const url = `${siteOrigin}${page.pathname}`;
@@ -104,6 +105,7 @@ const discoveryTags = (page: Page, siteOrigin: string): string => {
     : '';
   return `${description}<meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="${escapeHTML(url)}">
+<link rel="alternate" type="application/atom+xml" title="${escapeHTML(BLOG_TITLE)}" href="${FEED_PATHNAME}">
 <meta property="og:site_name" content="${escapeHTML(BLOG_TITLE)}">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="${escapeHTML(page.title)}">
@@ -196,8 +198,13 @@ class PostRenderer extends Renderer {
 const postRenderer = new PostRenderer();
 
 // Posts only have a day, so the time is midnight in Korea. Returns null for a missing or malformed date.
-const publishedTime = (date: string): string | null =>
-  /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00+09:00` : null;
+export const publishedTime = (date: string): string | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  // Rejects days that do not exist, such as 2026-02-30, which Date moves to another day.
+  const day = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || !day.toISOString().startsWith(date)) return null;
+  return `${date}T00:00:00+09:00`;
+};
 
 const postHeadHTML = (post: Post, siteOrigin: string): string => {
   const published = publishedTime(post.date);

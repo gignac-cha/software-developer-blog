@@ -1,7 +1,8 @@
 import footprintBundle from '../node_modules/@tes.cha/footprint/footprint.bundle.js';
 import { renderRobots, renderSitemap } from './crawler.ts';
+import { renderFeed } from './feed.ts';
 import { getPost, listPosts, listPostSlugs } from './post.ts';
-import { renderIndex, renderNotFound, renderPost, type PageOptions } from './page.ts';
+import { FEED_PATHNAME, renderIndex, renderNotFound, renderPost, type PageOptions } from './page.ts';
 
 interface Environment {
   POSTS: R2Bucket;
@@ -53,6 +54,11 @@ export default {
     if (pathname === '/sitemap.xml') {
       const slugs = await listPostSlugs(environment.POSTS);
       return crawlerResponse(renderSitemap(slugs, options.siteOrigin), 'application/xml; charset=utf-8');
+    }
+
+    if (pathname === FEED_PATHNAME) {
+      const posts = await listPosts(environment.POSTS);
+      return crawlerResponse(renderFeed(posts, options.siteOrigin), 'application/atom+xml; charset=utf-8');
     }
 
     const postMatch = pathname.match(/^\/posts\/([a-z0-9-]+)\/?$/);
