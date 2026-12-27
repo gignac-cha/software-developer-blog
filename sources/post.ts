@@ -50,42 +50,48 @@ export const parsePost = (slug: string, source: string): Post => {
   };
 };
 
-const listPostKeys = async (bucket: R2Bucket): Promise<string[]> => {
-  const keys: string[] = [];
+const listPostObjects = async (bucket: R2Bucket): Promise<R2Object[]> => {
+  const objects: R2Object[] = [];
   let cursor: string | undefined;
   do {
     const listing = await bucket.list({ prefix: POST_PREFIX, cursor });
-    for (const object of listing.objects) {
-      if (object.key.endsWith(POST_EXTENSION)) keys.push(object.key);
-    }
+    objects.push(...listing.objects.filter((object) => object.key.endsWith(POST_EXTENSION)));
     cursor = listing.truncated ? listing.cursor : undefined;
   } while (cursor);
-  return keys;
+  return objects;
 };
 
 // Lists the slugs without reading the posts themselves.
 export const listPostSlugs = async (bucket: R2Bucket): Promise<string[]> =>
-  (await listPostKeys(bucket)).map(slugFromKey);
+  (await listPostObjects(bucket)).map((object) => slugFromKey(object.key));
 
+// The date at the start of the file name, or an empty string, which sorts after every date.
+const dateFromKey = (key: string): string => slugFromKey(key).match(/^(\d{4}-\d{2}-\d{2})-/)?.[1] ?? '';
+
+// Lists the slugs in display order without reading the posts themselves.
 // Newest date first. Posts of the same date are ordered by upload time, latest first.
-export const listPosts = async (bucket: R2Bucket): Promise<ListedPost[]> => {
-  const keys = await listPostKeys(bucket);
+export const listNewestPostSlugs = async (bucket: R2Bucket): Promise<string[]> => {
+  const objects = await listPostObjects(bucket);
+  return objects
+    .sort((left, right) => {
+      const dateOrder = dateFromKey(right.key).localeCompare(dateFromKey(left.key));
+      if (dateOrder !== 0) return dateOrder;
+      return right.uploaded.getTime() - left.uploaded.getTime();
+    })
+    .map((object) => slugFromKey(object.key));
+};
+
+// Reads the given posts and keeps their order. Every slug costs one R2 read, so pass only the posts to show.
+export const readListedPosts = async (bucket: R2Bucket, slugs: string[]): Promise<ListedPost[]> => {
   const posts = await Promise.all(
-    keys.map(async (key) => {
-      const object = await bucket.get(key);
+    slugs.map(async (slug) => {
+      const object = await bucket.get(keyFromSlug(slug));
       if (!object) return null;
-      const { body: _body, ...metadata } = parsePost(slugFromKey(key), await object.text());
+      const { body: _body, ...metadata } = parsePost(slug, await object.text());
       return { ...metadata, uploaded: object.uploaded };
     }),
   );
-
-  return posts
-    .filter((post) => post !== null)
-    .sort((left, right) => {
-      const dateOrder = right.date.localeCompare(left.date);
-      if (dateOrder !== 0) return dateOrder;
-      return right.uploaded.getTime() - left.uploaded.getTime();
-    });
+  return posts.filter((post) => post !== null);
 };
 
 export const getPost = async (bucket: R2Bucket, slug: string): Promise<Post | null> => {

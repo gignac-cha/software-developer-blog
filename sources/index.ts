@@ -1,14 +1,16 @@
 import footprintBundle from '../node_modules/@tes.cha/footprint/footprint.bundle.js';
 import { renderRobots, renderSitemap } from './crawler.ts';
-import { renderFeed } from './feed.ts';
-import { getPost, listPosts, listPostSlugs } from './post.ts';
-import { FEED_PATHNAME, renderIndex, renderNotFound, renderPost, type PageOptions } from './page.ts';
+import { MAXIMUM_FEED_ENTRIES, renderFeed } from './feed.ts';
+import { getPost, listNewestPostSlugs, listPostSlugs, readListedPosts } from './post.ts';
+import { FEED_PATHNAME, renderNotFound, renderPost, renderPostList, type PageOptions } from './page.ts';
 
 interface Environment {
   POSTS: R2Bucket;
   SITE_ORIGIN: string;
   FOOTPRINT_ENDPOINT?: string;
 }
+
+const POSTS_PER_PAGE = 10;
 
 const htmlResponse = (html: string, status = 200): Response =>
   new Response(html, {
@@ -22,6 +24,16 @@ const htmlResponse = (html: string, status = 200): Response =>
 const crawlerResponse = (body: string, contentType: string): Response =>
   new Response(body, { headers: { 'content-type': contentType, 'cache-control': 'public, max-age=3600' } });
 
+// Responds with one page of the post list, or with 404 when there is no such page.
+const postListResponse = async (bucket: R2Bucket, pageNumber: number, options: PageOptions): Promise<Response> => {
+  const slugs = await listNewestPostSlugs(bucket);
+  // A blog without posts still has its first page.
+  const pageCount = Math.max(1, Math.ceil(slugs.length / POSTS_PER_PAGE));
+  if (pageNumber > pageCount) return htmlResponse(renderNotFound(options), 404);
+  const pageSlugs = slugs.slice((pageNumber - 1) * POSTS_PER_PAGE, pageNumber * POSTS_PER_PAGE);
+  return htmlResponse(renderPostList(await readListedPosts(bucket, pageSlugs), { pageNumber, pageCount }, options));
+};
+
 export default {
   async fetch(request, environment): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -34,8 +46,14 @@ export default {
       footprintEndpoint: environment.FOOTPRINT_ENDPOINT,
     };
 
-    if (pathname === '/') {
-      return htmlResponse(renderIndex(await listPosts(environment.POSTS), options));
+    if (pathname === '/') return postListResponse(environment.POSTS, 1, options);
+
+    const pageMatch = pathname.match(/^\/pages\/([1-9][0-9]*)\/?$/);
+    if (pageMatch) {
+      const pageNumber = Number(pageMatch[1]);
+      // The first page has only one address.
+      if (pageNumber === 1) return new Response(null, { status: 301, headers: { location: '/' } });
+      return postListResponse(environment.POSTS, pageNumber, options);
     }
 
     if (pathname === '/footprint.js') {
@@ -57,7 +75,8 @@ export default {
     }
 
     if (pathname === FEED_PATHNAME) {
-      const posts = await listPosts(environment.POSTS);
+      const slugs = await listNewestPostSlugs(environment.POSTS);
+      const posts = await readListedPosts(environment.POSTS, slugs.slice(0, MAXIMUM_FEED_ENTRIES));
       return crawlerResponse(renderFeed(posts, options.siteOrigin), 'application/atom+xml; charset=utf-8');
     }
 

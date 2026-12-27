@@ -65,6 +65,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .copy-button { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--accent); font: inherit; font-size: 0.875rem; line-height: 1.4; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .copy-button:hover { text-decoration: underline; }
 .copy-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.list-navigation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin-top: 16px; }
+.list-navigation a { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; }
+.list-navigation p { grid-column: 2; margin: 0; color: var(--muted); font-size: 0.875rem; }
+.list-navigation .older-posts { grid-column: 3; justify-self: end; }
 .post-navigation { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); }
 .post-navigation a { display: inline-flex; align-items: center; min-height: 44px; }
 img { max-width: 100%; height: auto; }
@@ -95,12 +99,14 @@ interface Page {
   pathname?: string;
   // Extra tags for the head element.
   headHTML?: string;
-  // The blog title is the main heading only on pages without a heading of their own.
-  isHome?: boolean;
+  // Post list pages have no heading of their own, so the blog title is their main heading and starts their title.
+  isPostList?: boolean;
   content: string;
 }
 
 export const postPathname = (slug: string): string => `/posts/${encodeURIComponent(slug)}`;
+
+const listPathname = (pageNumber: number): string => (pageNumber === 1 ? '/' : `/pages/${pageNumber}`);
 
 const jsonLinkedDataScript = (data: object): string =>
   `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
@@ -129,13 +135,13 @@ const discoveryTags = (page: Page, siteOrigin: string): string => {
 };
 
 const layout = (page: Page, options: PageOptions): string => {
-  const siteTitleTag = page.isHome ? 'h1' : 'p';
+  const siteTitleTag = page.isPostList ? 'h1' : 'p';
   return `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHTML(page.isHome ? page.title : `${page.title} | ${BLOG_TITLE}`)}</title>
+<title>${escapeHTML(page.isPostList ? page.title : `${page.title} | ${BLOG_TITLE}`)}</title>
 ${discoveryTags(page, options.siteOrigin)}
 ${page.headHTML ?? ''}
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -159,7 +165,26 @@ ${page.content}
 </html>`;
 };
 
-export const renderIndex = (posts: PostMetadata[], options: PageOptions): string => {
+export interface ListPosition {
+  // Counted from 1, the page with the newest posts.
+  pageNumber: number;
+  pageCount: number;
+}
+
+const listNavigation = ({ pageNumber, pageCount }: ListPosition): string => {
+  if (pageCount === 1) return '';
+  const newerLink = pageNumber > 1 ? `<a href="${listPathname(pageNumber - 1)}">최신 글</a>\n` : '';
+  const olderLink =
+    pageNumber < pageCount ? `\n<a class="older-posts" href="${listPathname(pageNumber + 1)}">지난 글</a>` : '';
+  return `
+<nav class="list-navigation" aria-label="글 목록 페이지">
+${newerLink}<p>${pageNumber} / ${pageCount}</p>${olderLink}
+</nav>`;
+};
+
+// Renders one page of the post list. The first page is the home page.
+export const renderPostList = (posts: PostMetadata[], position: ListPosition, options: PageOptions): string => {
+  const isHome = position.pageNumber === 1;
   const items = posts
     .map(
       (post) => `<li>
@@ -169,18 +194,24 @@ ${post.description ? `<p>${escapeHTML(post.description)}</p>` : ''}
 </li>`,
     )
     .join('\n');
-  const content = posts.length > 0 ? `<ul class="post-list">\n${items}\n</ul>` : '<p>아직 포스트가 없습니다.</p>';
-  const headHTML = `<meta property="og:type" content="website">
-${jsonLinkedDataScript({
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: BLOG_TITLE,
-  description: BLOG_DESCRIPTION,
-  url: `${options.siteOrigin}/`,
-  inLanguage: 'ko',
-})}`;
+  const list = posts.length > 0 ? `<ul class="post-list">\n${items}\n</ul>` : '<p>아직 포스트가 없습니다.</p>';
+  const websiteDataHTML = jsonLinkedDataScript({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: BLOG_TITLE,
+    description: BLOG_DESCRIPTION,
+    url: `${options.siteOrigin}/`,
+    inLanguage: 'ko',
+  });
   return layout(
-    { title: BLOG_TITLE, description: BLOG_DESCRIPTION, pathname: '/', headHTML, isHome: true, content },
+    {
+      title: isHome ? BLOG_TITLE : `${BLOG_TITLE} - ${position.pageNumber}페이지`,
+      description: BLOG_DESCRIPTION,
+      pathname: listPathname(position.pageNumber),
+      headHTML: `<meta property="og:type" content="website">${isHome ? `\n${websiteDataHTML}` : ''}`,
+      isPostList: true,
+      content: `${list}${listNavigation(position)}`,
+    },
     options,
   );
 };
