@@ -1,6 +1,7 @@
-// Runs in the reader's browser: colors the code blocks of a post with Shiki.
+// Runs in the reader's browser: colors the code blocks of a post with Shiki and adds copy buttons to them.
 // Shiki itself runs in a Web Worker (highlight-worker.ts), so the page keeps responding on slow phones.
 // The server sends plain code blocks, so a post stays readable if this file fails to load.
+import { addCopyButtons } from './copy-button.ts';
 import type { HighlightRequest, HighlightResponse } from './highlight-messages.ts';
 
 const LANGUAGE_CLASS_PREFIX = 'language-';
@@ -12,6 +13,11 @@ const languageNameOf = (element: Element): string => {
 };
 
 const elements = [...document.querySelectorAll(`pre > code[class*="${LANGUAGE_CLASS_PREFIX}"]`)];
+// Read before coloring. Markdown rendering adds one line break to the end of every code block.
+const codes = elements.map((element) => (element.textContent ?? '').replace(/\n$/, ''));
+
+// Comes before the Web Worker, so the buttons work even if coloring fails.
+addCopyButtons(elements, codes);
 
 if (elements.length > 0) {
   const worker = new Worker('/highlight-worker.js', { type: 'module' });
@@ -34,7 +40,7 @@ if (elements.length > 0) {
     const request: HighlightRequest = {
       index,
       languageName: languageNameOf(element),
-      code: (element.textContent ?? '').replace(/\n$/, ''),
+      code: codes[index],
     };
     worker.postMessage(request);
   });

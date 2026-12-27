@@ -10,7 +10,7 @@
 - `sources/crawler.ts`: `/robots.txt`와 `/sitemap.xml`
 - `sources/feed.ts`: `/feed.xml`. 최신 글 20편의 Atom 피드 (본문 없이 제목과 요약만)
 - `sources/assets/`: 그대로 서빙하는 파일 (공유 이미지, 아이콘)
-- `sources/browser/`: 브라우저에서 코드 블록에 색을 입히는 스크립트 (Shiki)
+- `sources/browser/`: 브라우저에서 코드 블록에 색을 입히고(Shiki) 복사 버튼을 넣는 스크립트
 - `scripts/build-browser-assets.ts`: 위 스크립트를 번들하고 `sources/assets/`를 복사해 `outputs/assets/`에 저장 (`wrangler dev`와 `wrangler deploy`가 자동 실행)
 - `samples/posts/`: 샘플 포스트
 - `scripts/upload-sample-posts.ts`: 샘플 포스트를 R2에 업로드
