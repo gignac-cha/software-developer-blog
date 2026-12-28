@@ -99,3 +99,34 @@ export const getPost = async (bucket: R2Bucket, slug: string): Promise<Post | nu
   if (!object) return null;
   return parsePost(slug, await object.text());
 };
+
+export interface AdjacentPosts {
+  // The post right after this one in display order, or null when there is none.
+  older: PostMetadata | null;
+  // The post right before this one in display order, or null when there is none.
+  newer: PostMetadata | null;
+}
+
+// Finds the neighbors of a post in display order. Never rejects: a neighbor that cannot be read is null,
+// so that the post itself still shows. A slug that is not in the list costs no post reads.
+export const getAdjacentPosts = async (bucket: R2Bucket, slug: string): Promise<AdjacentPosts> => {
+  const readNeighbor = async (neighborSlug: string | undefined): Promise<PostMetadata | null> => {
+    if (neighborSlug === undefined) return null;
+    try {
+      return await getPost(bucket, neighborSlug);
+    } catch (error) {
+      console.error(`Could not read the adjacent post ${neighborSlug}`, error);
+      return null;
+    }
+  };
+  try {
+    const slugs = await listNewestPostSlugs(bucket);
+    const index = slugs.indexOf(slug);
+    if (index === -1) return { older: null, newer: null };
+    const [older, newer] = await Promise.all([readNeighbor(slugs[index + 1]), readNeighbor(slugs[index - 1])]);
+    return { older, newer };
+  } catch (error) {
+    console.error('Could not list the posts for the adjacent post links', error);
+    return { older: null, newer: null };
+  }
+};
