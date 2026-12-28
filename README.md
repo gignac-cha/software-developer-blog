@@ -4,7 +4,8 @@
 
 ## 구조
 
-- `sources/index.ts`: Worker 진입점. `/`는 포스트 목록, `/posts/<slug>`는 포스트 본문
+- `sources/index.ts`: Worker 진입점. `/`는 최신 포스트 10편, `/posts/<slug>`는 포스트 본문
+  - `/pages/<번호>`: 2페이지부터의 포스트 목록 (10편씩). 순서는 파일 이름 앞의 날짜(`YYYY-MM-DD-`)와 업로드 시각을 따르고, 날짜가 없는 파일은 맨 뒤
 - `sources/post.ts`: R2에서 `posts/<slug>.md`를 나열하고 읽고 front matter를 파싱
 - `sources/page.ts`: HTML 레이아웃과 검색·미리보기용 태그 (Markdown 변환은 `marked`)
 - `sources/crawler.ts`: `/robots.txt`와 `/sitemap.xml`
