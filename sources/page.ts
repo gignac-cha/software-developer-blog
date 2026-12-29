@@ -292,7 +292,7 @@ ${items}
 };
 
 // Posts only have a day, so the time is midnight in Korea. Returns null for a missing or malformed date.
-export const publishedTime = (date: string): string | null => {
+export const startOfDay = (date: string): string | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   // Rejects days that do not exist, such as 2026-02-30, which Date moves to another day.
   const day = new Date(`${date}T00:00:00Z`);
@@ -300,8 +300,16 @@ export const publishedTime = (date: string): string | null => {
   return `${date}T00:00:00+09:00`;
 };
 
+// Returns null unless the post has a valid update day after its valid publication day.
+const modifiedTime = (post: Post): string | null => {
+  const published = startOfDay(post.date);
+  const modified = startOfDay(post.updated);
+  return published && modified && modified > published ? modified : null;
+};
+
 const postHeadHTML = (post: Post, siteOrigin: string): string => {
-  const published = publishedTime(post.date);
+  const published = startOfDay(post.date);
+  const modified = modifiedTime(post);
   const publisher = { '@type': 'Organization', name: BLOG_TITLE, url: `${siteOrigin}/` };
   const data = {
     '@context': 'https://schema.org',
@@ -309,6 +317,7 @@ const postHeadHTML = (post: Post, siteOrigin: string): string => {
     headline: post.title,
     ...(post.description ? { description: post.description } : {}),
     ...(published ? { datePublished: published } : {}),
+    ...(modified ? { dateModified: modified } : {}),
     image: `${siteOrigin}${SHARE_IMAGE.pathname}`,
     mainEntityOfPage: `${siteOrigin}${postPathname(post.slug)}`,
     inLanguage: 'ko',
@@ -316,7 +325,7 @@ const postHeadHTML = (post: Post, siteOrigin: string): string => {
     publisher,
   };
   return `<meta property="og:type" content="article">
-${published ? `<meta property="article:published_time" content="${published}">\n` : ''}${jsonLinkedDataScript(data)}`;
+${published ? `<meta property="article:published_time" content="${published}">\n` : ''}${modified ? `<meta property="article:modified_time" content="${modified}">\n` : ''}${jsonLinkedDataScript(data)}`;
 };
 
 // The navigation stays outside the article so that reader modes leave it out of the text.
@@ -326,6 +335,9 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
   // The AI authorship is repeated inside the article because reader modes drop the site header.
   const authorship = post.model ? `AI 작성 · 작성 모델: ${post.model}` : 'AI 작성';
   const dateHTML = post.date ? `<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time> · ` : '';
+  const updatedHTML = modifiedTime(post)
+    ? `<time datetime="${escapeHTML(post.updated)}">${escapeHTML(post.updated)}</time> 수정 · `
+    : '';
   return layout(
     {
       title: post.title,
@@ -334,7 +346,7 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
       headHTML: postHeadHTML(post, options.siteOrigin),
       content: `<article>
 <h1>${escapeHTML(post.title)}</h1>
-<p class="post-information">${dateHTML}${escapeHTML(authorship)}</p>
+<p class="post-information">${dateHTML}${updatedHTML}${escapeHTML(authorship)}</p>
 ${tableOfContents(renderer.secondLevelHeadings)}${bodyHTML}
 </article>
 <nav class="post-navigation" aria-label="글 이동"><a href="/">글 목록 보기</a></nav>

@@ -1,4 +1,4 @@
-import { AI_NOTICE, BLOG_TITLE, escapeHTML, FEED_PATHNAME, postPathname, publishedTime } from './page.ts';
+import { AI_NOTICE, BLOG_TITLE, escapeHTML, FEED_PATHNAME, postPathname, startOfDay } from './page.ts';
 import type { ListedPost } from './post.ts';
 
 export const MAXIMUM_FEED_ENTRIES = 20;
@@ -10,7 +10,7 @@ const escapeXML = (value: string): string => escapeHTML(value.replace(FORBIDDEN_
 
 const renderEntry = (post: ListedPost, siteOrigin: string): string => {
   const url = escapeXML(`${siteOrigin}${postPathname(post.slug)}`);
-  const published = publishedTime(post.date);
+  const published = startOfDay(post.date);
   return [
     '<entry>',
     `<id>${url}</id>`,
