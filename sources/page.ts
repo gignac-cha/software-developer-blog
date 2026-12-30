@@ -28,9 +28,9 @@ const STYLE = `
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--background); color: var(--text); font: 1.0625rem/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
-.site-header, main { max-width: 720px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.site-header, main, .site-footer { max-width: 720px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 .site-header { padding-top: 32px; padding-bottom: 40px; }
-main { padding-bottom: 64px; }
+main { padding-bottom: 32px; }
 main:focus { outline: none; }
 .site-title { margin: 0; font-size: 1.25rem; line-height: 1.7; font-weight: 700; }
 .site-title a { color: var(--text); text-decoration: none; }
@@ -76,6 +76,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .post-navigation .adjacent-post:hover .adjacent-post-title { text-decoration: underline; }
 .adjacent-post-label { display: block; color: var(--muted); font-size: 0.875rem; }
 .adjacent-post + a:not(.adjacent-post) { margin-top: 8px; }
+.site-footer { padding-bottom: max(32px, env(safe-area-inset-bottom)); font-size: 0.875rem; }
+.site-footer::before { content: ""; display: block; margin-bottom: 8px; border-top: 1px solid var(--border); }
+.site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 img { max-width: 100%; height: auto; }
 .table-scroll { overflow-x: auto; margin: 1em 0; }
 table { border-collapse: collapse; font-size: 0.9375rem; }
@@ -166,6 +169,9 @@ ${footprintScripts(options.footprintEndpoint)}
 <main id="content" tabindex="-1">
 ${page.content}
 </main>
+<footer class="site-footer">
+<a href="${FEED_PATHNAME}" type="application/atom+xml">RSS로 새 글 구독</a>
+</footer>
 </body>
 </html>`;
 };
