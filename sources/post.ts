@@ -2,6 +2,8 @@ export interface PostMetadata {
   slug: string;
   title: string;
   date: string;
+  // Day of the last change to the content (YYYY-MM-DD). Empty when the post was not changed.
+  updated: string;
   description: string;
   // Name of the AI model that wrote the post. Empty when it is not known.
   model: string;
@@ -44,6 +46,7 @@ export const parsePost = (slug: string, source: string): Post => {
     slug,
     title: fields.title ?? slug,
     date: fields.date ?? '',
+    updated: fields.updated ?? '',
     description: fields.description ?? '',
     model: fields.model ?? '',
     body,
