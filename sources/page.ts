@@ -1,5 +1,5 @@
 import { marked, Renderer, type Tokens } from 'marked';
-import type { Post, PostMetadata } from './post.ts';
+import type { AdjacentPosts, Post, PostMetadata } from './post.ts';
 
 export const BLOG_TITLE = '개발자 블로그 (프로토타입)';
 // Must stay visible on every page, so the layout renders it.
@@ -71,6 +71,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .list-navigation .older-posts { grid-column: 3; justify-self: end; }
 .post-navigation { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); }
 .post-navigation a { display: inline-flex; align-items: center; min-height: 44px; }
+.post-navigation .adjacent-post { display: block; padding: 12px 0; border-bottom: 1px solid var(--border); color: var(--text); line-height: 1.5; text-decoration: none; }
+.post-navigation .adjacent-post:first-child { margin-top: -16px; }
+.post-navigation .adjacent-post:hover .adjacent-post-title { text-decoration: underline; }
+.adjacent-post-label { display: block; color: var(--muted); font-size: 0.875rem; }
+.adjacent-post + a:not(.adjacent-post) { margin-top: 8px; }
 img { max-width: 100%; height: auto; }
 .table-scroll { overflow-x: auto; margin: 1em 0; }
 table { border-collapse: collapse; font-size: 0.9375rem; }
@@ -328,8 +333,13 @@ const postHeadHTML = (post: Post, siteOrigin: string): string => {
 ${published ? `<meta property="article:published_time" content="${published}">\n` : ''}${modified ? `<meta property="article:modified_time" content="${modified}">\n` : ''}${jsonLinkedDataScript(data)}`;
 };
 
+const adjacentPostLink = (label: string, post: PostMetadata | null): string =>
+  post
+    ? `<a class="adjacent-post" href="${postPathname(post.slug)}"><span class="adjacent-post-label">${label}</span> <span class="adjacent-post-title">${escapeHTML(post.title)}</span></a>\n`
+    : '';
+
 // The navigation stays outside the article so that reader modes leave it out of the text.
-export const renderPost = async (post: Post, options: PageOptions): Promise<string> => {
+export const renderPost = async (post: Post, adjacentPosts: AdjacentPosts, options: PageOptions): Promise<string> => {
   const renderer = new PostRenderer();
   const bodyHTML = await marked.parse(post.body, { renderer });
   // The AI authorship is repeated inside the article because reader modes drop the site header.
@@ -349,7 +359,9 @@ export const renderPost = async (post: Post, options: PageOptions): Promise<stri
 <p class="post-information">${dateHTML}${updatedHTML}${escapeHTML(authorship)}</p>
 ${tableOfContents(renderer.secondLevelHeadings)}${bodyHTML}
 </article>
-<nav class="post-navigation" aria-label="글 이동"><a href="/">글 목록 보기</a></nav>
+<nav class="post-navigation" aria-label="글 이동">
+${adjacentPostLink('이전 글', adjacentPosts.older)}${adjacentPostLink('다음 글', adjacentPosts.newer)}<a href="/">글 목록 보기</a>
+</nav>
 ${highlightScript(bodyHTML)}`,
     },
     options,

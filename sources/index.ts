@@ -1,7 +1,7 @@
 import footprintBundle from '../node_modules/@tes.cha/footprint/footprint.bundle.js';
 import { renderRobots, renderSitemap } from './crawler.ts';
 import { MAXIMUM_FEED_ENTRIES, renderFeed } from './feed.ts';
-import { getPost, listNewestPostSlugs, listPostSlugs, readListedPosts } from './post.ts';
+import { getAdjacentPosts, getPost, listNewestPostSlugs, listPostSlugs, readListedPosts } from './post.ts';
 import { FEED_PATHNAME, renderNotFound, renderPost, renderPostList, type PageOptions } from './page.ts';
 
 interface Environment {
@@ -82,8 +82,10 @@ export default {
 
     const postMatch = pathname.match(/^\/posts\/([a-z0-9-]+)\/?$/);
     if (postMatch) {
+      // Starts together with the post read. A missing post returns 404 without waiting for it.
+      const adjacentPosts = getAdjacentPosts(environment.POSTS, postMatch[1]);
       const post = await getPost(environment.POSTS, postMatch[1]);
-      if (post) return htmlResponse(await renderPost(post, options));
+      if (post) return htmlResponse(await renderPost(post, await adjacentPosts, options));
     }
 
     return htmlResponse(renderNotFound(options), 404);
