@@ -1,4 +1,4 @@
-import { marked, Renderer, type Tokens } from 'marked';
+import { Marked, Renderer, Tokenizer, type Tokens } from 'marked';
 import type { AdjacentPosts, Post, PostMetadata } from './post.ts';
 
 export const BLOG_TITLE = '개발자 블로그 (프로토타입)';
@@ -280,6 +280,31 @@ class PostRenderer extends Renderer {
   }
 }
 
+// Bold text without inner asterisks that is directly followed by Hangul, such as a particle.
+const STRONG_BEFORE_HANGUL = /^\*\*(?!\s)([^*]+)(?<!\s)\*\*(?=\p{Script=Hangul})/u;
+
+// Adapts Markdown to Korean text. Its own instance keeps the global marked unchanged.
+const koreanMarkdown = new Marked({
+  // marked ignores the methods of a Tokenizer subclass here, so this is a plain object.
+  tokenizer: {
+    // Markdown does not close bold text between punctuation and a letter, but Korean particles follow without a space: **"인용"**은
+    emStrong(source, maskedSource, previousCharacter) {
+      const token = Tokenizer.prototype.emStrong.call(this, source, maskedSource, previousCharacter);
+      if (token) return token;
+      // The masked source has the same length, with asterisks in code, links and escapes replaced.
+      const match = STRONG_BEFORE_HANGUL.exec(maskedSource.slice(-source.length));
+      if (!match) return undefined;
+      const raw = source.slice(0, match[0].length);
+      const text = raw.slice(2, -2);
+      return { type: 'strong', raw, text, tokens: this.lexer.inlineTokens(text) };
+    },
+    // A single tilde marks a range, such as 5~10분, so only two tildes strike text through. False falls back to marked.
+    del(source) {
+      return source.startsWith('~~') ? false : undefined;
+    },
+  },
+});
+
 const MINIMUM_TABLE_OF_CONTENTS_HEADINGS = 3;
 
 const tableOfContents = (headings: Heading[]): string => {
@@ -341,7 +366,7 @@ const adjacentPostLink = (label: string, post: PostMetadata | null): string =>
 // The navigation stays outside the article so that reader modes leave it out of the text.
 export const renderPost = async (post: Post, adjacentPosts: AdjacentPosts, options: PageOptions): Promise<string> => {
   const renderer = new PostRenderer();
-  const bodyHTML = await marked.parse(post.body, { renderer });
+  const bodyHTML = await koreanMarkdown.parse(post.body, { renderer });
   // The AI authorship is repeated inside the article because reader modes drop the site header.
   const authorship = post.model ? `AI 작성 · 작성 모델: ${post.model}` : 'AI 작성';
   const dateHTML = post.date ? `<time datetime="${escapeHTML(post.date)}">${escapeHTML(post.date)}</time> · ` : '';
