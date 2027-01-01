@@ -58,12 +58,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .highlighted span { color: var(--shiki-light); }
 @media (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
 :not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
-/* Keeps room for the copy button before the script adds it, so the text does not move. */
+/* Keeps room for the buttons before the script adds them, so the text does not move. */
 @media (scripting: enabled) { pre:has(> code[class*="language-"]) { padding-top: 44px; } }
 .code-block { position: relative; }
 .code-block pre { padding-top: 44px; }
-.copy-button { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--accent); font: inherit; font-size: 0.875rem; line-height: 1.4; cursor: pointer; user-select: none; -webkit-user-select: none; }
-.copy-button:hover { text-decoration: underline; }
+.code-block pre.wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* As wide as the code block, so a button that appears does not move this box. Empty space lets touches reach the code. */
+.code-block-buttons { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: flex-end; pointer-events: none; }
+.code-block-buttons button { pointer-events: auto; }
+.copy-button, .wrap-button { min-width: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: var(--accent); font: inherit; font-size: 0.875rem; line-height: 1.4; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.wrap-button[aria-pressed="true"] { font-weight: 600; }
+/* The empty text after the slash keeps screen readers from reading the check mark. */
+.wrap-button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }
+.copy-button:hover, .wrap-button:hover { text-decoration: underline; }
 .copy-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .list-navigation { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin-top: 16px; }
 .list-navigation a { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; }
