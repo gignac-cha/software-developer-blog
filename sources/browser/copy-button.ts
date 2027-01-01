@@ -1,12 +1,12 @@
-// Runs in the reader's browser: adds a button to each code block that copies its code.
+// Runs in the reader's browser: adds a button to a code block that copies its code.
 const LABEL = '복사';
 const COPIED_LABEL = '복사됨';
 const FAILED_LABEL = '복사 실패';
 const RESULT_DURATION_MILLISECONDS = 2000;
 
-const addCopyButton = (codeElement: Element, code: string): void => {
-  const preElement = codeElement.parentElement;
-  if (!preElement) return;
+export const addCopyButton = (buttons: Element, code: string): void => {
+  // Browsers leave the clipboard out on pages without HTTPS.
+  if (!navigator.clipboard) return;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -40,15 +40,5 @@ const addCopyButton = (codeElement: Element, code: string): void => {
     }
   });
 
-  // The button stays outside the pre element, so it keeps its place when the code scrolls sideways.
-  const wrapper = document.createElement('div');
-  wrapper.className = 'code-block';
-  preElement.replaceWith(wrapper);
-  wrapper.append(button, preElement, status);
-};
-
-export const addCopyButtons = (codeElements: Element[], codes: string[]): void => {
-  // Browsers leave the clipboard out on pages without HTTPS.
-  if (!navigator.clipboard) return;
-  codeElements.forEach((codeElement, index) => addCopyButton(codeElement, codes[index]));
+  buttons.append(button, status);
 };
