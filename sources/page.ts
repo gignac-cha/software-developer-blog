@@ -24,7 +24,7 @@ export const escapeHTML = (value: string): string =>
 
 const STYLE = `
 :root { color-scheme: light dark; --text: #1f2328; --muted: #656d76; --background: #ffffff; --border: #d0d7de; --accent: #0969da; --code: #f6f8fa; }
-@media (prefers-color-scheme: dark) { :root { --text: #e6edf3; --muted: #8d96a0; --background: #0d1117; --border: #30363d; --accent: #4493f8; --code: #161b22; } }
+@media screen and (prefers-color-scheme: dark) { :root { --text: #e6edf3; --muted: #8d96a0; --background: #0d1117; --border: #30363d; --accent: #4493f8; --code: #161b22; } }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--background); color: var(--text); font: 1.0625rem/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
@@ -56,7 +56,7 @@ article h2, article h3 { line-height: 1.4; margin: 2em 0 0.5em; }
 pre { background: var(--code); padding: 16px; border-radius: 8px; overflow-x: auto; word-break: normal; overflow-wrap: normal; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
 .highlighted span { color: var(--shiki-light); }
-@media (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
+@media screen and (prefers-color-scheme: dark) { .highlighted span { color: var(--shiki-dark); } }
 :not(pre) > code { background: var(--code); padding: 2px 6px; border-radius: 4px; }
 /* Keeps room for the copy button before the script adds it, so the text does not move. */
 @media (scripting: enabled) { pre:has(> code[class*="language-"]) { padding-top: 44px; } }
@@ -81,6 +81,15 @@ img { max-width: 100%; height: auto; }
 table { border-collapse: collapse; font-size: 0.9375rem; }
 th, td { padding: 8px 12px; border: 1px solid var(--border); text-align: left; min-width: 7em; }
 th { background: var(--code); }
+/* Paper cannot scroll or be clicked, and browsers leave out backgrounds, so print always uses the light colors. */
+@media print {
+  :root { color-scheme: light; }
+  .skip-link, .copy-button, .table-of-contents, .list-navigation, .post-navigation { display: none; }
+  pre { border: 1px solid var(--border); overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .code-block pre, pre:has(> code[class*="language-"]) { padding-top: 16px; }
+  h2, h3 { break-after: avoid; }
+  tr { break-inside: avoid; }
+}
 `;
 
 export interface PageOptions {
